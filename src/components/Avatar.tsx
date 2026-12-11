@@ -1,79 +1,55 @@
-import { View } from 'react-native'
-import React from 'react'
-import { hp } from '../helpers/common'
-import { theme } from '../constants/theme'
-import FastImage, { Source } from 'react-native-fast-image'
-import { getUserImageSrc } from '../services/imageService'
+import React from 'react';
+import { Image, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { avatarSource } from '../utils/media';
+import { COLORS } from '../theme';
 
-// Local default avatar
-const avatarDefault: Source = require('../assets/images/defaultUser.png')
-
-type AvatarProps = {
-    uri?: string;
-    size?: number;
-    rounded?: number;
-    style?: object;
-    borderCurve?: 'continuous' | 'circular';
-    borderWidth?: number;
-    borderColor?: string;
+type Props = {
+  image?: string | null;
+  size?: number;
+  ring?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
-const Avatar = ({
-    uri,
-    size = hp(4.5),
-    rounded = theme.radius.md,
-    style = {},
-    borderCurve = 'circular',
-    borderWidth = 1,
-    borderColor = theme.colors.darkLight,
-}: AvatarProps) => {
-    
-    // Decide the correct image source
-    const getImageSource = () => {
-        if (!uri || uri.trim() === '') {
-            // Fallback to default avatar
-            return avatarDefault;
-        }
-        
-        if (uri.startsWith('file://') || uri.startsWith('content://') || uri.startsWith('/')) {
-            return { uri };
-        }
-        
-        if (uri.startsWith('http')) {
-            return { uri };
-        }
-        
-        // Otherwise, treat as Supabase storage key
-        return getUserImageSrc(uri);
-    };
-
-    const imageSource = getImageSource();
-
+// Rounded-square avatar, as in the original Skittle design. `ring` adds the
+// green story ring.
+const Avatar = ({ image, size = 44, ring, style }: Props) => {
+  const radius = size * 0.32;
+  const img = (
+    <Image
+      source={avatarSource(image)}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        backgroundColor: COLORS.surfaceRaised,
+      }}
+    />
+  );
+  if (!ring) {
     return (
-        <View
-            style={[
-                {
-                    height: size,
-                    width: size,
-                    borderRadius: rounded,
-                    borderWidth,
-                    borderColor,
-                    borderCurve,
-                    overflow: 'hidden',
-                },
-                style,
-            ]}
-        >
-            <FastImage
-                source={imageSource}
-                style={{ height: '100%', width: '100%' }}
-                resizeMode={FastImage.resizeMode.cover}
-                onError={() => {
-                    console.log('⚠️ Avatar image failed to load, falling back to default.');
-                }}
-            />
-        </View>
+      <View style={[styles.wrap, { borderRadius: radius }, style]}>{img}</View>
     );
+  }
+  return (
+    <View
+      style={[styles.ring, { borderRadius: radius + 5, padding: 2.5 }, style]}
+    >
+      <View
+        style={{
+          backgroundColor: COLORS.white,
+          borderRadius: radius + 3,
+          padding: 2,
+        }}
+      >
+        {img}
+      </View>
+    </View>
+  );
 };
 
 export default Avatar;
+
+const styles = StyleSheet.create({
+  wrap: { borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden' },
+  ring: { borderWidth: 2.5, borderColor: COLORS.primary },
+});

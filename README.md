@@ -1,97 +1,66 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+<p align="center">
+  <img src="src/assets/images/welcome.png" width="200" alt="Skittle" />
+</p>
 
-# Getting Started
+<h1 align="center">Skittle</h1>
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+<p align="center">Where every thought finds a home and every image tells a story.</p>
 
-## Step 1: Start Metro
+<p align="center">
+  <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=white" alt="React Native 0.88" />
+  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/platform-iOS-lightgrey" alt="iOS" />
+</p>
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## What’s in the app
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- **Welcome**: animated launch, floating illustration, Getting Started and Login.
+- **Accounts**: sign up and log in, with checks on every field. You stay signed in between launches.
+- **Feed**: people’s avatars along the top, “For you” and “Following” tabs, shimmering placeholders while it loads, pull to refresh and more posts as you scroll.
+- **Posts**: like with a tap or double-tap the photo for a heart burst, comment, share, and edit or delete your own posts.
+- **Create post**: write up to 500 characters and add a photo from your library or camera.
+- **Comments**: a full thread under each post. Add your own and delete them.
+- **Profiles**: posts, followers and likes, bio and contact details. Follow other people; edit your own name, photo, phone, address and bio.
+- **Notifications**: people like, comment on and follow you a few seconds after you post or join, with a badge on the heart icon.
 
-```sh
-# Using npm
-npm start
+> **Demo data.** The original Supabase backend no longer exists, so the app runs on sample
+> people and posts saved on the phone (`src/data/seed.ts`, `src/store/useStore.ts`).
+> Accounts are stored on the device only. Sample photos are from Unsplash, free to use
+> under the [Unsplash License](https://unsplash.com/license); their IDs are listed in
+> `src/utils/media.ts`.
 
-# OR using Yarn
-yarn start
-```
+## Run it
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+Requirements: Node 22+, Xcode, CocoaPods (via Bundler) and an iPhone with Developer Mode on.
 
 ```sh
+npm install
 bundle install
+npm run pods
+npm run ios        # builds and installs on the connected iPhone
 ```
 
-Then, and every time you update your native dependencies, run:
+In development, shake the phone and choose **Reset Skittle (demo data)** to start over.
+
+## Project layout
+
+```
+src/
+  App.tsx              app root: saved-data loading, launch animation, navigation
+  navigation/          screens shown when signed in / signed out
+  screens/             Welcome, Login/Sign up, Home, Post details, New post,
+                       Profile, Edit profile, Notifications
+  components/          post card, post photo, avatar, header, empty states
+  components/ui/       buttons, inputs, pressable scale, motion helpers
+  store/useStore.ts    accounts, posts, likes, comments, follows, notifications
+  data/                types and sample data
+  theme/               colours (green #00C26F on white), spacing, type
+```
+
+## Checks
 
 ```sh
-bundle exec pod install
+npm run lint
+npx tsc --noEmit
+npm test
 ```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.

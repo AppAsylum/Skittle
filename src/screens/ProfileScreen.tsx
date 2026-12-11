@@ -1,191 +1,236 @@
-import { Alert, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import React from 'react';
-import ScreenWrapper from '../components/ScreenWrapper';
-import { useAuth } from '../contexts/AuthContext';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import React, { useMemo } from 'react';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import Screen from '../components/Screen';
 import Header from '../components/Header';
-import { hp, wp } from '../helpers/common';
-import Icon from '../assets/icons/Icon';
-import { theme } from '../constants/theme';
-import { supabase } from '../lib/supabase';
-import Avatar from '../components/Avatar'; // Use the updated Avatar component
-import { RootStackParamList } from '../navigations/navigation';
-import { getUserData } from '../services/userService';
+import Avatar from '../components/Avatar';
+import PostCard from '../components/PostCard';
+import EmptyState from '../components/EmptyState';
+import Button from '../components/ui/Button';
+import PressableScale from '../components/ui/PressableScale';
+import { Bump, FadeIn, PopIn } from '../components/ui/Motion';
+import { useStore } from '../store/useStore';
+import { COLORS, RADIUS, SPACING, TYPE } from '../theme';
+import { RootStack } from '../navigation/types';
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+const Info = ({ icon, text }: { icon: IconName; text?: string }) =>
+  text ? (
+    <View style={styles.info}>
+      <Ionicons name={icon} size={18} color={COLORS.textLight} />
+      <Text style={styles.infoText}>{text}</Text>
+    </View>
+  ) : null;
 
 const ProfileScreen = () => {
-  const { user, setAuth, updateUserData } = useAuth();
-  const [refreshing, setRefreshing] = React.useState(false);
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { params } = useRoute<RouteProp<RootStack, 'Profile'>>();
+  const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
+  const meId = useStore(s => s.meId);
+  const userId = params?.userId ?? meId!;
+  const user = useStore(s => s.users[userId]);
+  const posts = useStore(s => s.posts);
+  const following = useStore(s => s.following);
+  const toggleFollow = useStore(s => s.toggleFollow);
+  const signOut = useStore(s => s.signOut);
+  const own = userId === meId;
+  const isFollowing = following.includes(userId);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      if (user?.id) {
-        refreshUserData();
-      }
-    }, [user?.id])
+  const mine = useMemo(
+    () =>
+      posts
+        .filter(p => p.userId === userId)
+        .sort((a, b) => b.createdAt - a.createdAt),
+    [posts, userId],
   );
+  const likes = mine.reduce((n, p) => n + p.likes.length, 0);
+  // Followers are made up for the demo: stable per person, plus you.
+  const followers = own
+    ? 2
+    : 120 + ((userId.charCodeAt(1) * 37) % 900) + (isFollowing ? 1 : 0);
 
-  const refreshUserData = async () => {
-    if (!user?.id) return;
-    setRefreshing(true);
-    try {
-      const res = await getUserData({ userId: user.id });
-      if (res.success && res.data) {
-        updateUserData(res.data);
-      }
-    } catch (error) {
-      console.error('Error refreshing user data:', error);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const onLogout = async () => {
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        Alert.alert('Logout Error', 'Failed to sign out. Please try again.');
-        return;
-      }
-      setAuth(null);
-      navigation.reset({ index: 0, routes: [{ name: 'WelcomeScreen' }] });
-    } catch (error) {
-      console.error('Logout error:', error);
-      Alert.alert('Error', 'An unexpected error occurred during logout.');
-    }
-  };
-
-  const handleLogout = () => {
-    Alert.alert('Confirm Logout', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', onPress: onLogout, style: 'destructive' },
-    ]);
-  };
+  const logout = () =>
+    Alert.alert(
+      'Log out?',
+      'You can log back in with the same email and password.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log out', style: 'destructive', onPress: signOut },
+      ],
+    );
 
   if (!user) {
-    return (
-      <ScreenWrapper bg="white">
-        <View style={styles.center}>
-          <Text style={styles.loadingText}>Loading profile...</Text>
-        </View>
-      </ScreenWrapper>
-    );
+    return null;
   }
 
-  return (
-    <ScreenWrapper bg="white">
-      <UserHeader user={user} navigation={navigation} handleLogout={handleLogout} />
-    </ScreenWrapper>
-  );
-};
-
-const UserHeader = ({ user, navigation, handleLogout }: { user: any; navigation: any; handleLogout: () => void }) => {
-  return (
-    <View style={{ flex: 1, backgroundColor: 'white', paddingHorizontal: wp(4) }}>
-      {/* Header */}
-      <View>
-        <Header title="Profile" mb={30} />
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Icon name="logout" color={theme.colors.rose} size={24} />
-        </TouchableOpacity>
+  const header = (
+    <View>
+      <View style={{ paddingHorizontal: SPACING.md }}>
+        <Header
+          title={own ? 'Profile' : ''}
+          right={
+            own ? (
+              <PressableScale
+                onPress={logout}
+                style={styles.logout}
+                scaleTo={0.85}
+              >
+                <Ionicons
+                  name="log-out-outline"
+                  size={22}
+                  color={COLORS.rose}
+                />
+              </PressableScale>
+            ) : null
+          }
+        />
       </View>
+      <View style={styles.top}>
+        <PopIn>
+          <Avatar image={user.image} size={124} />
+          {own ? (
+            <PressableScale
+              onPress={() => nav.navigate('EditProfile')}
+              style={styles.edit}
+              scaleTo={0.85}
+            >
+              <Ionicons name="pencil" size={18} color={COLORS.textDark} />
+            </PressableScale>
+          ) : null}
+        </PopIn>
+        <FadeIn delay={80} style={{ alignItems: 'center' }}>
+          <Text style={styles.name}>{user.name}</Text>
+          <Text style={TYPE.body}>
+            {user.address || (own ? 'Add your location' : '')}
+          </Text>
+        </FadeIn>
 
-      {/* Profile Content */}
-      <View style={styles.container}>
-        <View style={{ gap: 15 }}>
-          {/* Avatar with same styling as EditProfileScreen */}
-          <View style={styles.avatarContainer}>
-            <Avatar 
-              uri={user?.image}
-              size={hp(12)}
-              rounded={theme.radius.xxl * 1.8}
-              borderCurve='continuous'
-              borderWidth={1}
-              borderColor={theme.colors.darkLight}
+        <FadeIn delay={140} style={styles.stats}>
+          <View style={styles.stat}>
+            <Text style={styles.statNum}>{mine.length}</Text>
+            <Text style={TYPE.small}>Posts</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.stat}>
+            <Bump trigger={followers}>
+              <Text style={styles.statNum}>{followers}</Text>
+            </Bump>
+            <Text style={TYPE.small}>Followers</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.stat}>
+            <Text style={styles.statNum}>{likes}</Text>
+            <Text style={TYPE.small}>Likes</Text>
+          </View>
+        </FadeIn>
+
+        <FadeIn delay={200} style={styles.infos}>
+          {user.bio ? <Text style={styles.bio}>{user.bio}</Text> : null}
+          <Info icon="mail-outline" text={user.email} />
+          <Info icon="call-outline" text={user.phone} />
+        </FadeIn>
+
+        {!own ? (
+          <FadeIn delay={240} style={{ alignSelf: 'stretch' }}>
+            <Button
+              title={isFollowing ? 'Following' : 'Follow'}
+              icon={isFollowing ? 'checkmark' : 'person-add-outline'}
+              variant={isFollowing ? 'ghost' : 'primary'}
+              onPress={() => toggleFollow(userId)}
+              style={{ height: 50 }}
             />
-            <Pressable style={styles.editIcon} onPress={() => navigation.navigate('EditProfileScreen')}>
-              <Icon name="edit" size={20} color={theme.colors.text} style={{position: 'relative', left: 2}}/>
-            </Pressable>
-          </View>
-
-          {/* Name + Address */}
-          <View style={{ alignItems: 'center', gap: 4 }}>
-            <Text style={styles.userName}>
-              {user && (user.name || user.user_metadata?.name || user.email?.split('@')[0] || 'User')}
-            </Text>
-            <Text style={styles.infoText}>{user?.address}</Text>
-          </View>
-
-          {/* Contact Info */}
-          <View style={{ gap: 10 }}>
-            <View style={styles.info}>
-              <Icon name="mail" size={20} color={theme.colors.text} />
-              <Text style={styles.infoText}>{user?.email}</Text>
-            </View>
-          </View>
-
-          {user?.phoneNumber && (
-            <View style={{ gap: 10 }}>
-              <View style={styles.info}>
-                <Icon name="call" size={20} color={theme.colors.text} />
-                <Text style={styles.infoText}>{user.phoneNumber}</Text>
-              </View>
-            </View>
-          )}
-
-          {user?.bio && <Text style={styles.infoText}>{user.bio}</Text>}
-        </View>
+          </FadeIn>
+        ) : null}
       </View>
+      <Text style={[TYPE.heading, styles.section]}>
+        {own ? 'Your posts' : 'Posts'}
+      </Text>
     </View>
   );
+
+  return (
+    <Screen>
+      <FlatList
+        data={mine}
+        keyExtractor={p => p.id}
+        renderItem={({ item, index }) => <PostCard post={item} index={index} />}
+        ListHeaderComponent={header}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <EmptyState
+            icon="images-outline"
+            title={own ? 'No posts yet' : 'Nothing posted yet'}
+            text={own ? 'Share your first thought or photo.' : undefined}
+          >
+            {own ? (
+              <Button
+                title="Create a post"
+                icon="add"
+                onPress={() => nav.navigate('NewPost')}
+                style={styles.cta}
+              />
+            ) : null}
+          </EmptyState>
+        }
+      />
+    </Screen>
+  );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  avatarContainer: { 
-    height: hp(12), 
-    width: hp(12), 
-    alignSelf: 'center' 
-  },
-  editIcon: {
-    position: 'absolute',
-        bottom: 0,
-        right: -12,
-        padding: 7,
-        borderRadius: 50,
-        backgroundColor: 'white',
-        shadowColor: theme.colors.textLight,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.4,
-        shadowRadius: 5,
-        elevation: 7
-  },
-  userName: { 
-    fontSize: hp(3), 
-    fontWeight: '500', 
-    color: theme.colors.textDark 
-  },
-  info: {
-     flexDirection: 'row', 
-     alignItems: 'center', 
-     gap: 10 
-    },
-  infoText: { 
-    fontSize: hp(1.6), 
-    fontWeight: '500', 
-    color: theme.colors.textLight 
-  },
-  logoutButton: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    padding: 5,
-    backgroundColor: '#fee2e2',
-    borderRadius: theme.radius.sm,
-  },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { fontSize: hp(2), color: theme.colors.textLight },
-});
-
 export default ProfileScreen;
+
+const styles = StyleSheet.create({
+  logout: {
+    width: 42,
+    height: 42,
+    borderRadius: RADIUS.sm,
+    backgroundColor: '#FDECEC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  top: { alignItems: 'center', gap: 14, paddingHorizontal: SPACING.md },
+  edit: {
+    position: 'absolute',
+    bottom: -4,
+    right: -10,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  name: { fontSize: 26, fontWeight: '700', color: COLORS.textDark },
+  stats: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    paddingVertical: 14,
+  },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statNum: { fontSize: 20, fontWeight: '800', color: COLORS.textDark },
+  divider: { width: 1, backgroundColor: COLORS.border },
+  infos: { alignSelf: 'stretch', gap: 10 },
+  bio: { ...TYPE.body, color: COLORS.textDark, textAlign: 'center' },
+  info: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  infoText: { fontSize: 15, color: COLORS.text },
+  section: {
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.lg,
+    marginBottom: SPACING.sm,
+  },
+  cta: {
+    marginTop: SPACING.md,
+    height: 50,
+    alignSelf: 'stretch',
+    paddingHorizontal: 28,
+  },
+});
