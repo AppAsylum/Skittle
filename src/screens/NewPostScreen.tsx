@@ -1,294 +1,243 @@
+import React, { useState } from 'react';
 import {
-  Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextStyle,
-  TouchableOpacity,
+  TextInput,
+  useWindowDimensions,
   View,
-  Pressable,
-} from "react-native";
-import React, { useRef, useState } from "react";
-import ScreenWrapper from "../components/ScreenWrapper";
-import Header from "../components/Header";
-import { hp, wp } from "../helpers/common";
-import { theme } from "../constants/theme";
-import { useAuth } from "../contexts/AuthContext";
-import Avatar from "../components/Avatar";
-import RichTextEditor from "../components/RichTextEditor";
-import { useNavigation } from "@react-navigation/native";
-import Icon from "../assets/icons/Icon";
-import Video, { ResizeMode } from "react-native-video";
-import Button from "../components/Button";
-import {
-  Asset,
-  ImageLibraryOptions,
-  launchImageLibrary,
-} from "react-native-image-picker";
-import { getUserImageSrc, uploadFile } from "../services/imageService";
-import { createOrUpdatePost } from "../services/postService";
+} from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import Screen from '../components/Screen';
+import Header from '../components/Header';
+import Avatar from '../components/Avatar';
+import Button from '../components/ui/Button';
+import PressableScale from '../components/ui/PressableScale';
+import { animateLayout, FadeIn, PopIn } from '../components/ui/Motion';
+import { useMe, useStore } from '../store/useStore';
+import { imageSource } from '../utils/media';
+import { pickPhoto } from '../utils/pickPhoto';
+import { COLORS, RADIUS, SPACING, TYPE } from '../theme';
+import { RootStack } from '../navigation/types';
 
-// ----------------- Component -----------------
+const MAX = 500;
+
 const NewPostScreen = () => {
-  const { user } = useAuth();
-  const [body, setBody] = useState("");
-  const editorRef = useRef<any>(null);
-  const navigation = useNavigation();
-  const [loading, setLoading] = useState(false);
-  const [file, setFile] = useState<Asset | null>(null);
+  const { params } = useRoute<RouteProp<RootStack, 'NewPost'>>();
+  const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
+  const { width } = useWindowDimensions();
+  const me = useMe();
+  const editing = useStore(s =>
+    params?.editId ? s.posts.find(p => p.id === params.editId) : undefined,
+  );
+  const createPost = useStore(s => s.createPost);
+  const updatePost = useStore(s => s.updatePost);
 
-  
+  const [body, setBody] = useState(editing?.body ?? '');
+  const [image, setImage] = useState<string | null>(editing?.image ?? null);
+  const [posting, setPosting] = useState(false);
 
-  // Enhanced file type detection
-  const getFileType = (asset: Asset | null): "image" | "video" | null => {
-    if (!asset) return null;
-    
-    // Check both type and fileName for better detection
-    if (asset.type) {
-      if (asset.type.startsWith("video/")) return "video";
-      if (asset.type.startsWith("image/")) return "image";
-    }
-    
-    // Fallback to filename extension
-    if (asset.fileName) {
-      const ext = asset.fileName.toLowerCase();
-      if (ext.includes('.mp4') || ext.includes('.mov') || ext.includes('.avi')) return "video";
-      if (ext.includes('.jpg') || ext.includes('.png') || ext.includes('.jpeg')) return "image";
-    }
-    
-    return null;
-  };
+  const previewW = width - SPACING.md * 2;
+  const canPost = (body.trim().length > 0 || !!image) && !posting;
 
-  const getFileUri = (asset: Asset | null): string | null => {
-    if (!asset) return null;
-    return asset.uri || null;
-  };
-
-  // Enhanced onPick with better error handling and logging
-  const onPick = async (isImage: boolean) => {
-    const options: ImageLibraryOptions = {
-      mediaType: isImage ? "photo" : "video",
-      selectionLimit: 1,
-      quality: 0.8,
-      includeBase64: false,
-    };
-
-    try {
-      launchImageLibrary(options, (response) => {
-        console.log('Image picker response:', response); // Debug log
-        
-        if (response.didCancel) {
-          console.log('User cancelled picker');
-          return;
-        }
-        
-        if (response.errorMessage) {
-          console.log('Picker error:', response.errorMessage);
-          Alert.alert("Error", response.errorMessage);
-          return;
-        }
-        
-        if (response.assets && response.assets[0]) {
-          const selectedFile = response.assets[0];
-          console.log('Selected file:', selectedFile); // Debug log
-          console.log('File URI:', selectedFile.uri);
-          console.log('File type:', selectedFile.type);
-          console.log('File name:', selectedFile.fileName);
-          setFile(selectedFile);
-        }
-      });
-    } catch (error) {
-      console.log('Launch image library error:', error);
-      Alert.alert("Error", "Could not open media library.");
+  const add = async (source: 'library' | 'camera') => {
+    const uri = await pickPhoto(source);
+    if (uri) {
+      animateLayout();
+      setImage(uri);
     }
   };
 
-  // Enhanced submit with better validation and logging
-  const onSubmit = async () => {
-    if (!body?.trim() && !file) {
-      Alert.alert("Post", "Please choose an image/video or add text.");
+  const submit = () => {
+    if (!canPost) {
       return;
     }
-  
-    try {
-      setLoading(true);
-      
-      console.log('=== STARTING POST SUBMISSION ===');
-      console.log('File object:', file);
-      console.log('File URI:', getFileUri(file));
-      console.log('File type:', getFileType(file));
-      console.log('Body content:', body?.trim());
-      console.log('User ID:', user?.id);
-  
-      const post = {
-        body: body?.trim() || "",
-        user_id: user?.id,
-        file,
-        media_type: getFileType(file),
-      };
-  
-      console.log('=== CALLING createOrUpdatePost ===');
-      const res = await createOrUpdatePost(post);
-      
-      console.log('=== POST RESPONSE ===');
-      console.log('Success:', res.success);
-      console.log('Message:', res.msg);
-      console.log('Data:', res.data);
-  
-      if (res.success) {
-        setFile(null);
-        setBody("");
-        editorRef.current?.setContentHTML("");
-        Alert.alert("Success", "Post created successfully!");
-        navigation.goBack();
+    setPosting(true);
+    setTimeout(() => {
+      if (editing) {
+        updatePost(editing.id, { body, image });
+        nav.goBack();
       } else {
-        console.log('Post creation failed:', res);
-        Alert.alert("Post Error", res.msg || "Could not create post.");
+        const id = createPost({ body, image });
+        nav.replace('PostDetails', { id });
       }
-    } catch (err: any) {
-      console.log("=== SUBMIT ERROR ===");
-      console.log("Error:", err);
-      console.log("Error message:", err.message);
-      console.log("Error stack:", err.stack);
-      Alert.alert("Error", err.message || "Something went wrong.");
-    } finally {
-      setLoading(false);
-    }
+    }, 900);
   };
 
   return (
-    <ScreenWrapper bg="white">
-      <View style={styles.container}>
-        <Header title="Create Post" />
-        <ScrollView contentContainerStyle={{ gap: 20 }}>
-          {/* avatar */}
-          <View style={styles.header}>
-            <Avatar
-              uri={getUserImageSrc(user?.image).uri}
-              size={hp(6.5)}
-              rounded={theme.radius.xl}
-            />
-            <View style={{ gap: 2 }}>
-              <Text style={styles.username}>{user?.name}</Text>
-              <Text style={styles.publicText}>Public</Text>
-            </View>
-          </View>
-
-          {/* text editor */}
-          <View style={styles.textEditor}>
-            <RichTextEditor editorRef={editorRef} onChange={setBody} />
-          </View>
-
-          {/* preview file */}
-          {file && (
-            <View style={styles.file}>
-              {getFileType(file) === "video" ? (
-                <Video
-                  source={{ uri: getFileUri(file) || "" }}
-                  style={{ width: "100%", height: "100%" }}
-                  controls
-                  resizeMode={ResizeMode.COVER}
-                  repeat
-                />
-              ) : (
-                <Image
-                  source={{ uri: getFileUri(file) || "" }}
-                  style={{ width: "100%", height: "100%" }}
-                  resizeMode="cover"
-                />
-              )}
-              <Pressable style={styles.closeIcon} onPress={() => setFile(null)}>
-                <Icon name="delete" size={20} color="white" />
-              </Pressable>
-            </View>
-          )}
-
-          {/* media buttons */}
-          <View style={styles.media}>
-            <Text style={styles.addImageText}>Add to your post</Text>
-            <View style={styles.mediaIcons}>
-              <TouchableOpacity onPress={() => onPick(true)}>
-                <Icon name="image" size={25} color={theme.colors.dark} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => onPick(false)}>
-                <Icon name="video" size={33} color={theme.colors.dark} />
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
-
-        {/* post button */}
-        <Button
-          buttonStyle={{ height: hp(6.2) }}
-          title="Post"
-          loading={loading}
-          hasShadow={false}
-          onPress={onSubmit}
-        />
+    <Screen bottom>
+      <View style={{ paddingHorizontal: SPACING.md }}>
+        <Header title={editing ? 'Edit Post' : 'Create Post'} />
       </View>
-    </ScreenWrapper>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <FadeIn style={styles.user}>
+            <Avatar image={me?.image} size={50} />
+            <View>
+              <Text style={styles.name}>{me?.name}</Text>
+              <Text style={TYPE.small}>Public</Text>
+            </View>
+          </FadeIn>
+
+          <FadeIn delay={80}>
+            <TextInput
+              value={body}
+              onChangeText={t => setBody(t.slice(0, MAX))}
+              placeholder="What’s on your mind?"
+              placeholderTextColor={COLORS.textLight}
+              selectionColor={COLORS.primary}
+              multiline
+              autoFocus={!editing}
+              style={styles.editor}
+            />
+            <Text
+              style={[
+                TYPE.small,
+                styles.counter,
+                body.length > MAX - 40 && { color: COLORS.rose },
+              ]}
+            >
+              {body.length}/{MAX}
+            </Text>
+          </FadeIn>
+
+          {image ? (
+            <PopIn style={{ marginTop: SPACING.sm }}>
+              <Image
+                source={imageSource(image)!}
+                style={{
+                  width: previewW,
+                  height: previewW * 0.8,
+                  borderRadius: RADIUS.xl,
+                }}
+                resizeMode="cover"
+              />
+              <PressableScale
+                onPress={() => {
+                  animateLayout();
+                  setImage(null);
+                }}
+                style={styles.remove}
+                scaleTo={0.85}
+              >
+                <Ionicons name="trash-outline" size={20} color={COLORS.white} />
+              </PressableScale>
+            </PopIn>
+          ) : null}
+
+          <FadeIn delay={160} style={styles.media}>
+            <Text style={styles.mediaText}>Add to your post</Text>
+            <View style={styles.mediaIcons}>
+              <PressableScale
+                onPress={() => add('library')}
+                style={styles.mediaBtn}
+                scaleTo={0.85}
+              >
+                <Ionicons
+                  name="image-outline"
+                  size={26}
+                  color={COLORS.primaryDark}
+                />
+              </PressableScale>
+              <PressableScale
+                onPress={() => add('camera')}
+                style={styles.mediaBtn}
+                scaleTo={0.85}
+              >
+                <Ionicons
+                  name="camera-outline"
+                  size={26}
+                  color={COLORS.primaryDark}
+                />
+              </PressableScale>
+            </View>
+          </FadeIn>
+        </ScrollView>
+        <View style={styles.footer}>
+          <Button
+            title={editing ? 'Update' : 'Post'}
+            onPress={submit}
+            loading={posting}
+            disabled={!canPost}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </Screen>
   );
 };
 
 export default NewPostScreen;
 
-// ----------------- Styles -----------------
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    marginBottom: 30,
-    paddingHorizontal: wp(4),
-    gap: 15,
+  content: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.lg },
+  user: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: SPACING.md,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
+  name: { fontSize: 17, fontWeight: '700', color: COLORS.textDark },
+  editor: {
+    minHeight: 160,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.xxl,
+    borderCurve: 'continuous',
+    padding: 16,
+    paddingTop: 16,
+    fontSize: 17,
+    lineHeight: 24,
+    color: COLORS.textDark,
+    textAlignVertical: 'top',
   },
-  username: {
-    fontSize: hp(2.2),
-    fontWeight: theme.fonts.semibold as TextStyle["fontWeight"],
-    color: theme.colors.text,
-  },
-  publicText: {
-    fontSize: hp(1.7),
-    fontWeight: theme.fonts.medium as TextStyle["fontWeight"],
-    color: theme.colors.textLight,
-  },
-  textEditor: {},
-  media: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderWidth: 1.5,
-    padding: 12,
-    paddingHorizontal: 18,
-    borderRadius: theme.radius.xl,
-    borderColor: theme.colors.gray,
-  },
-  mediaIcons: {
-    flexDirection: "row",
-    gap: 15,
-    alignItems: "center",
-  },
-  file: {
-    height: hp(30),
-    width: "100%",
-    borderRadius: theme.radius.xl,
-    overflow: "hidden",
-  },
-  closeIcon: {
-    position: "absolute",
+  counter: { alignSelf: 'flex-end', marginTop: 6, marginRight: 6 },
+  remove: {
+    position: 'absolute',
     top: 10,
     right: 10,
-    padding: 7,
-    borderRadius: 50,
-    backgroundColor: "rgba(225,0,0,0.6)",
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  addImageText: {
-    fontSize: hp(2),
-    fontWeight: theme.fonts.medium as TextStyle["fontWeight"],
-    color: theme.colors.text,
+  media: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.xl,
+    borderCurve: 'continuous',
+    padding: 12,
+    paddingHorizontal: 18,
+    marginTop: SPACING.md,
+  },
+  mediaText: { fontSize: 16, fontWeight: '600', color: COLORS.textDark },
+  mediaIcons: { flexDirection: 'row', gap: 12 },
+  mediaBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.xs,
+    paddingBottom: SPACING.sm,
   },
 });

@@ -1,52 +1,52 @@
-import { StyleSheet, Text, TextStyle, View } from 'react-native'
-import React from 'react'
-import { useNavigation } from '@react-navigation/native'
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import BackButton from './BackButton';
-import { hp } from '../helpers/common';
-import { theme } from '../constants/theme';
-import { RootStackParamList } from '../navigations/navigation';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import PressableScale from './ui/PressableScale';
+import { COLORS, RADIUS, TYPE } from '../theme';
 
-type HeaderProps = {
-    title?: string;
-    showBackButton?: boolean;
-    mb?: number;
+type Props = { title?: string; back?: boolean; right?: React.ReactNode };
+
+export const BackButton = () => {
+  const nav = useNavigation();
+  return (
+    <PressableScale
+      onPress={() => nav.goBack()}
+      style={styles.back}
+      hitSlop={8}
+    >
+      <Ionicons name="chevron-back" size={24} color={COLORS.textDark} />
+    </PressableScale>
+  );
 };
 
-const Header = ({title, showBackButton = true, mb = 10}: HeaderProps) => {
-    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  return (
-    <View style={[styles.container, { marginBottom: mb }]}>
-  {
-    showBackButton && (
-      <View style={styles.backButton}>
-        <BackButton />
-      </View>
-    )
-  }
-  <Text style={styles.title}>{title || ""}</Text>
-</View>
+const Header = ({ title, back = true, right }: Props) => (
+  <View style={styles.row}>
+    <View style={styles.side}>{back ? <BackButton /> : null}</View>
+    <Text style={[TYPE.heading, styles.title]} numberOfLines={1}>
+      {title}
+    </Text>
+    <View style={[styles.side, { alignItems: 'flex-end' }]}>{right}</View>
+  </View>
+);
 
-  )
-}
-
-export default Header
+export default Header;
 
 const styles = StyleSheet.create({
-    container: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: "center",
-        marginTop: 5,
-        gap: 10
-    },
-    backButton: {
-        position: 'absolute',
-        left: 0,
-    },
-    title: {
-        fontSize: hp(2.7),
-        fontWeight: theme.fonts.semibold as TextStyle["fontWeight"],
-        color: theme.colors.textDark
-    }
-})
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 52,
+    marginBottom: 8,
+  },
+  side: { width: 52 },
+  title: { flex: 1, textAlign: 'center', fontSize: 20 },
+  back: {
+    width: 42,
+    height: 42,
+    borderRadius: RADIUS.sm,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

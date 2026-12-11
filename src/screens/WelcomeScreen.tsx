@@ -1,103 +1,78 @@
 import React from 'react';
-import {StatusBar, StyleSheet, Text, View, Image, ImageSourcePropType, Pressable } from 'react-native';
-import ScreenWrapper from '../components/ScreenWrapper';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
-import { hp, wp } from '../helpers/common';
-import { theme } from '../constants/theme';
-import Button from '../components/Button';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Screen from '../components/Screen';
+import Button from '../components/ui/Button';
+import { FadeIn, Float } from '../components/ui/Motion';
+import { COLORS, SPACING, TYPE } from '../theme';
+import { RootStack } from '../navigation/types';
 
-// Define your navigation params if you have a RootStackParamList
-// For now, we’ll use "any" to keep it flexible
-type RootStackParamList = {
-  WelcomeScreen: undefined;
-  SignUpScreen: undefined;
-  LoginScreen: undefined;
-};
+const ART = require('../assets/images/welcome.png');
 
-const WelcomeScreen: React.FC = () => {
-  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+const WelcomeScreen = () => {
+  const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
+  const { width } = useWindowDimensions();
+  const artW = Math.min(width * 0.82, 360);
+  const artH = artW * (500 / 462);
 
   return (
-    <ScreenWrapper bg="white">
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.container}>
-        {/* welcome image */}
-        <Image
-          style={styles.welcomeImage}
-          resizeMode="contain"
-          source={require('../assets/images/welcome.png') as ImageSourcePropType}
-        />
-        {/* title */}
-        <View style={{gap: 20}}>
-          <Text style={styles.title}>Skittle!</Text>
+    <Screen bottom style={styles.page}>
+      <View style={styles.center}>
+        <FadeIn from={30} duration={600}>
+          <Float distance={10}>
+            <Image
+              source={ART}
+              style={{ width: artW, height: artH }}
+              resizeMode="contain"
+            />
+          </Float>
+        </FadeIn>
+        <FadeIn delay={200} style={styles.texts}>
+          <Text style={TYPE.display}>Skittle!</Text>
           <Text style={styles.punchline}>
             Where every thought finds a home and every image tells a story.
           </Text>
-        </View>
-
-        {/* footer */}
-        <View style={styles.footer}>
-          <Button 
-          title='Getting Started'
-          buttonStyle={{marginHorizontal: wp(3)}}
-          onPress={()=>{navigation.navigate('SignUpScreen')}}
-          />
-          <View style={styles.bottomTextContainer}>
-            <Text style={styles.loginText}>
-              Already have an account?
-            </Text>
-            <Pressable onPress={()=>navigation.navigate('LoginScreen')}>
-                <Text style={[styles.loginText, {color: theme.colors.primaryDark, fontWeight: theme.fonts.semibold as any}]}>
-                  Login
-                </Text>
-            </Pressable>
-          </View>
-        </View>
+        </FadeIn>
       </View>
-    </ScreenWrapper>
+
+      <FadeIn delay={380} style={styles.footer}>
+        <Button
+          title="Getting Started"
+          onPress={() => nav.navigate('SignUp')}
+        />
+        <View style={styles.loginRow}>
+          <Text style={styles.loginText}>Already have an account?</Text>
+          <Pressable onPress={() => nav.navigate('Login')} hitSlop={8}>
+            <Text style={[styles.loginText, styles.link]}>Login</Text>
+          </Pressable>
+        </View>
+      </FadeIn>
+    </Screen>
   );
 };
 
 export default WelcomeScreen;
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'white',
-    paddingHorizontal: wp(4),
-  },
-  welcomeImage: {
-    height: hp(30),
-    width: wp(100),
-    alignSelf: 'center'
-  },
-  title: {
-    color: theme.colors.text,
-    fontSize: hp(4),
-    textAlign: 'center',
-    fontWeight: theme.fonts.extrabold as any
-  },
+  page: { paddingHorizontal: SPACING.lg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  texts: { alignItems: 'center', gap: 12, marginTop: SPACING.lg },
   punchline: {
+    ...TYPE.body,
     textAlign: 'center',
-    paddingHorizontal: wp(10),
-    fontSize: hp(1.7),
-    color: theme.colors.text
+    paddingHorizontal: 24,
+    fontSize: 16,
   },
-  footer: {
-    gap: 30,
-    width: '100%'
-  },
-  bottomTextContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 5
-  },
-  loginText: {
-    textAlign: 'center',
-    color: theme.colors.text,
-    fontSize: hp(1.6)
-  }
+  footer: { gap: 18, paddingBottom: SPACING.md },
+  loginRow: { flexDirection: 'row', justifyContent: 'center', gap: 5 },
+  loginText: { fontSize: 15, color: COLORS.text },
+  link: { color: COLORS.primaryDark, fontWeight: '700' },
 });
